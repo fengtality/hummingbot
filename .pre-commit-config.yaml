@@ -1,3 +1,6 @@
+# harness/ is the hagent subproject with its own toolchain (uv, black/isort
+# via its dev group); the repo-level hooks don't govern it.
+exclude: ^harness/
 repos:
 -   repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v2.3.0

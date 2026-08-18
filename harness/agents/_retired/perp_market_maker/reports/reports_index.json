@@ -1,0 +1,77 @@
+[
+  {
+    "id": "ee62bf",
+    "title": "HL Perp Regime: xyz:SPCX",
+    "filename": "20260719_012259_hl_perp_regime_xyzspcx_ee62bf.html",
+    "created_at": "2026-07-19T01:22:59.864671+00:00",
+    "source_type": "routine",
+    "source_name": "market_analyzer",
+    "tags": [
+      "market-making",
+      "regime",
+      "hyperliquid",
+      "xyz:spcx"
+    ],
+    "agent": "perp_market_maker"
+  },
+  {
+    "id": "6019c1",
+    "title": "HL Perp Regime: xyz:SPCX",
+    "filename": "20260719_012347_hl_perp_regime_xyzspcx_6019c1.html",
+    "created_at": "2026-07-19T01:23:47.852003+00:00",
+    "source_type": "routine",
+    "source_name": "market_analyzer",
+    "tags": [
+      "market-making",
+      "regime",
+      "hyperliquid",
+      "xyz:spcx"
+    ],
+    "agent": "perp_market_maker"
+  },
+  {
+    "id": "df0c9b",
+    "title": "HL Perp Regime: xyz:SPCX",
+    "filename": "20260719_012431_hl_perp_regime_xyzspcx_df0c9b.html",
+    "created_at": "2026-07-19T01:24:31.348030+00:00",
+    "source_type": "routine",
+    "source_name": "market_analyzer",
+    "tags": [
+      "market-making",
+      "regime",
+      "hyperliquid",
+      "xyz:spcx"
+    ],
+    "agent": "perp_market_maker"
+  },
+  {
+    "id": "87c4ba",
+    "title": "HL Perp Regime: xyz:SPCX",
+    "filename": "20260719_012515_hl_perp_regime_xyzspcx_87c4ba.html",
+    "created_at": "2026-07-19T01:25:15.444306+00:00",
+    "source_type": "routine",
+    "source_name": "market_analyzer",
+    "tags": [
+      "market-making",
+      "regime",
+      "hyperliquid",
+      "xyz:spcx"
+    ],
+    "agent": "perp_market_maker"
+  },
+  {
+    "id": "76c3d8",
+    "title": "HL Perp Regime: xyz:SPCX",
+    "filename": "20260719_012600_hl_perp_regime_xyzspcx_76c3d8.html",
+    "created_at": "2026-07-19T01:26:00.340343+00:00",
+    "source_type": "routine",
+    "source_name": "market_analyzer",
+    "tags": [
+      "market-making",
+      "regime",
+      "hyperliquid",
+      "xyz:spcx"
+    ],
+    "agent": "perp_market_maker"
+  }
+]

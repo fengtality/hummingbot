@@ -1,0 +1,9 @@
+# Project-scoped Codex config — loaded only when Codex runs inside this repo
+# (and the directory is trusted). The Codex analog of .mcp.json: Hagent's MCP
+# server stays repo-scoped by design. Skills load from .agents/skills.
+# Managed by `hagent init` / `hagent doctor --fix` — edits to the hagent
+# table will be reverted.
+
+[mcp_servers.hagent]
+command = "uv"
+args = ["run", "python", "-m", "mcp_servers.hagent"]

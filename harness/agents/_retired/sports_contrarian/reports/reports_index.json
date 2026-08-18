@@ -1,0 +1,142 @@
+[
+  {
+    "id": "d19c28",
+    "title": "Polymarket Outcome Token Resolution",
+    "filename": "20260720_005806_polymarket_outcome_token_resolution_d19c28.html",
+    "created_at": "2026-07-20T00:58:06.804792+00:00",
+    "source_type": "routine",
+    "source_name": "resolve_polymarket_token",
+    "tags": [
+      "polymarket",
+      "token-resolution"
+    ],
+    "agent": "polymarket_sports_contrarian"
+  },
+  {
+    "id": "3c6352",
+    "title": "Polymarket Outcome Token Resolution",
+    "filename": "20260720_010349_polymarket_outcome_token_resolution_3c6352.html",
+    "created_at": "2026-07-20T01:03:49.596530+00:00",
+    "source_type": "routine",
+    "source_name": "resolve_polymarket_token",
+    "tags": [
+      "polymarket",
+      "token-resolution"
+    ],
+    "agent": "polymarket_sports_contrarian"
+  },
+  {
+    "id": "be5eb3",
+    "title": "Polymarket Outcome Token Resolution",
+    "filename": "20260720_010434_polymarket_outcome_token_resolution_be5eb3.html",
+    "created_at": "2026-07-20T01:04:34.902794+00:00",
+    "source_type": "routine",
+    "source_name": "resolve_polymarket_token",
+    "tags": [
+      "polymarket",
+      "token-resolution"
+    ],
+    "agent": "polymarket_sports_contrarian"
+  },
+  {
+    "id": "4ac7d0",
+    "title": "Polymarket Outcome Token Resolution",
+    "filename": "20260720_010436_polymarket_outcome_token_resolution_4ac7d0.html",
+    "created_at": "2026-07-20T01:04:36.025608+00:00",
+    "source_type": "routine",
+    "source_name": "resolve_polymarket_token",
+    "tags": [
+      "polymarket",
+      "token-resolution"
+    ],
+    "agent": "polymarket_sports_contrarian"
+  },
+  {
+    "id": "54de0a",
+    "title": "Polymarket Outcome Token Resolution",
+    "filename": "20260720_010437_polymarket_outcome_token_resolution_54de0a.html",
+    "created_at": "2026-07-20T01:04:37.108338+00:00",
+    "source_type": "routine",
+    "source_name": "resolve_polymarket_token",
+    "tags": [
+      "polymarket",
+      "token-resolution"
+    ],
+    "agent": "polymarket_sports_contrarian"
+  },
+  {
+    "id": "1f2f78",
+    "title": "Polymarket Idiosyncratic Sports Fixtures \u2014 Next 24 Hours",
+    "filename": "20260727_054518_polymarket_idiosyncratic_sports_fixtures_1f2f78.html",
+    "created_at": "2026-07-27T05:45:18.521886+00:00",
+    "source_type": "routine",
+    "source_name": "scan_idiosyncratic_sports_24h",
+    "tags": [
+      "polymarket",
+      "sports",
+      "fixtures",
+      "deduplicated"
+    ],
+    "agent": "sports_contrarian"
+  },
+  {
+    "id": "0a623d",
+    "title": "Polymarket Idiosyncratic Sports Fixtures \u2014 Next 24 Hours",
+    "filename": "20260727_055008_polymarket_idiosyncratic_sports_fixtures_0a623d.html",
+    "created_at": "2026-07-27T05:50:08.435473+00:00",
+    "source_type": "routine",
+    "source_name": "scan_idiosyncratic_sports_24h",
+    "tags": [
+      "polymarket",
+      "sports",
+      "fixtures",
+      "deduplicated"
+    ],
+    "agent": "sports_contrarian"
+  },
+  {
+    "id": "3632a0",
+    "title": "Polymarket Idiosyncratic Sports Fixtures \u2014 Next 24 Hours",
+    "filename": "20260727_055518_polymarket_idiosyncratic_sports_fixtures_3632a0.html",
+    "created_at": "2026-07-27T05:55:18.746042+00:00",
+    "source_type": "routine",
+    "source_name": "scan_idiosyncratic_sports_24h",
+    "tags": [
+      "polymarket",
+      "sports",
+      "fixtures",
+      "deduplicated"
+    ],
+    "agent": "sports_contrarian"
+  },
+  {
+    "id": "016ec9",
+    "title": "Polymarket Idiosyncratic Sports Fixtures \u2014 Next 24 Hours",
+    "filename": "20260727_060008_polymarket_idiosyncratic_sports_fixtures_016ec9.html",
+    "created_at": "2026-07-27T06:00:08.649370+00:00",
+    "source_type": "routine",
+    "source_name": "scan_idiosyncratic_sports_24h",
+    "tags": [
+      "polymarket",
+      "sports",
+      "fixtures",
+      "deduplicated"
+    ],
+    "agent": "sports_contrarian"
+  },
+  {
+    "id": "44721f",
+    "title": "Polymarket Idiosyncratic Sports Fixtures \u2014 Next 24 Hours",
+    "filename": "20260727_060519_polymarket_idiosyncratic_sports_fixtures_44721f.html",
+    "created_at": "2026-07-27T06:05:19.715218+00:00",
+    "source_type": "routine",
+    "source_name": "scan_idiosyncratic_sports_24h",
+    "tags": [
+      "polymarket",
+      "sports",
+      "fixtures",
+      "deduplicated"
+    ],
+    "agent": "sports_contrarian"
+  }
+]

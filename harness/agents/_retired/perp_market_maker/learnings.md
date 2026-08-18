@@ -1,0 +1,11 @@
+# Learnings
+
+- [2026-07-15 11:16] [net_position_market_maker] ASK within 1 spread of mid (+bullish order book imbalance >10%) in trending_up regime filled next tick as mid crossed it — near-market ASKs fill quickly in this regime.
+- [2026-07-15 12:02] [net_position_market_maker] In volatile regime (base×4, 0.32% spread), both BID and ASK can fill within 6 seconds of simultaneous placement — rapid two-way price sweeps clear both sides of a wide spread in quick succession.
+- [2026-07-15 05:47] [net_position_market_maker] Stopping an executor with keep_position=True leaves the resting order on Hyperliquid but removes native tracking — always use keep_position=False to cancel the order on venue when requoting.
+- [2026-07-15 06:49] [net_position_market_maker] Orphaned resting orders from prior sessions (keep_position=True) appear in market_analyzer inventory but have no Hagent executor_id — cannot be stopped via manage_executors; must be cancelled manually or avoided by always using keep_position=False.
+- [2026-07-15 09:16] [net_position_market_maker] manage_executors stop requires full executor ID (order_perp_TIMESTAMP_suffix format), not just the 6-char short suffix — short suffix alone returns 404.
+- [2026-07-18 23:38] [2026-07-18] market_analyzer now successfully fetches OHLCV/orderbook for xyz:SPCX (HIP-3 builder DEX coin) after the raw candleSnapshot fix — prior KeyError is resolved; routine fully operational for SPCX.
+- [2026-07-18 23:38] [2026-07-18] order_perp executors on Hyperliquid require explicit "venue": "hyperliquid" in the config dict — omitting it causes a 422 error routing to the solana venue default.
+- [2026-07-26 06:31] In paper behavioral smoke runs, PENDING_PRICE limit executors (never priced by the ledger) CAN be stopped via manage_executors(action="stop") — they close with close_type="paper_cancel" and zero pnl. Earlier incident where stop returned an error appears resolved.
+- [2026-07-26 20:26] perp_quote_signal "name 'traded' is not defined" error was caused by hagent/executors/ops.py book() function using `traded` before assignment (line 773 in original); fix: `traded = traded_volume(record)` before `volume += traded`. Source fix does not take effect until the Hagent MCP server process is restarted.

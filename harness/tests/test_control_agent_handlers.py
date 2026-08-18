@@ -1,0 +1,82 @@
+"""Control-socket agent handlers: dispatch + error mapping for the lifecycle /
+consult surface (full-headless). Underlying agent machinery is
+stubbed so nothing spawns a real LLM run.
+"""
+
+import asyncio
+import uuid
+
+import pytest
+from hagent.control.client import ControlError, call_control
+from hagent.control.handlers import build_agent_handlers
+from hagent.control.server import ControlServer
+
+
+def _sock():
+    return f"/tmp/hagent-ah-{uuid.uuid4().hex[:8]}.sock"
+
+
+async def _serve(sock):
+    server = ControlServer(build_agent_handlers(), socket_path=sock)
+    await server.start()
+    return server
+
+
+def test_agent_list_dispatches(tmp_path, monkeypatch):
+    from hagent.agents import engine
+
+    class _E:
+        def get_info(self):
+            return {"agent_id": "mm_1", "status": "running", "tick_count": 3}
+
+    monkeypatch.setattr(engine, "get_all_engines", lambda: {"mm_1": _E()})
+    sock = _sock()
+
+    async def run():
+        server = await _serve(sock)
+        try:
+            return await call_control("agent.list", socket_path=sock)
+        finally:
+            await server.stop()
+
+    out = asyncio.run(run())
+    assert out == {
+        "agents": [{"agent_id": "mm_1", "status": "running", "tick_count": 3}]
+    }
+
+
+def test_agent_verb_unknown_errors(tmp_path):
+    sock = _sock()
+
+    async def run():
+        server = await _serve(sock)
+        try:
+            await call_control(
+                "agent.verb",
+                {"slug": "mm", "agent_id": "mm_1", "verb": "bogus"},
+                socket_path=sock,
+            )
+        finally:
+            await server.stop()
+
+    with pytest.raises(ControlError) as ei:
+        asyncio.run(run())
+    assert ei.value.status == 400
+
+
+def test_delegate_surface_is_removed(tmp_path):
+    """Delegations were removed from the product — every delegate.* control
+    method must 404 as unknown."""
+    sock = _sock()
+
+    async def run(method, params):
+        server = await _serve(sock)
+        try:
+            await call_control(method, params, socket_path=sock)
+        finally:
+            await server.stop()
+
+    for method in ("delegate.start", "delegate.list", "delegate.get", "delegate.stop"):
+        with pytest.raises(ControlError) as ei:
+            asyncio.run(run(method, {"agent": "scout", "task": "scan"}))
+        assert ei.value.status == 404  # unknown method

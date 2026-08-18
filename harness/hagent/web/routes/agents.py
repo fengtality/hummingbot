@@ -1,0 +1,778 @@
+"""Trading Agents API routes — a THIN adapter over :class:`AgentService` (§5.2).
+
+An **Agent** is the top-level unit: identity + strategy body + shared brain
+(memory/skills). ALL of its operational history is the RunStore (§7.1): one
+append-only JSONL event stream per run at
+``agents/{slug}/runs/{run_id}/store.jsonl`` with opaque ULID run ids. Route
+shape::
+
+    /agents                          -> list Agents (rollups)
+    /agents/runs/{run_id}            -> one run (meta; ?events=true)
+    /agents/runs/{run_id}/export     -> generated markdown transcript
+    /agents/runs/{run_id}/positions  -> positions + performance for one run
+    /agents/{slug}                   -> Agent detail (spec + recent runs)
+    /agents/{slug}/runs              -> run history (?kind=&limit=)
+    /agents/{slug}/consult           -> run the Agent's brain, answer inline
+    /agents/{slug}/start|stop|...    -> session lifecycle
+    /agents/{slug}/performance       -> per-run perf + rollup
+
+All CRUD + lifecycle goes through ``AgentService``; the read-only history
+endpoints below are dashboard projections over the RunStore. Every
+``LifecycleError`` maps to ``HTTPException(e.status, e.message)``.
+"""
+
+from __future__ import annotations
+
+import logging
+import time
+from typing import Any
+
+from fastapi import APIRouter, HTTPException
+from hagent.agents.learnings import learnings_path, read_learnings
+from hagent.agents.lifecycle import LifecycleError
+from hagent.agents.runstore import get_run_store
+from hagent.agents.service import AgentService
+from hagent.web.models import ReportSummary
+from pydantic import BaseModel
+
+# ── Simple in-memory TTL cache for performance data ──
+_PERF_CACHE: dict[str, tuple[float, Any]] = {}
+_PERF_TTL = 30.0  # seconds
+
+
+def _cache_get(key: str) -> Any | None:
+    entry = _PERF_CACHE.get(key)
+    if not entry:
+        return None
+    ts, val = entry
+    if time.time() - ts > _PERF_TTL:
+        _PERF_CACHE.pop(key, None)
+        return None
+    return val
+
+
+def _cache_set(key: str, val: Any) -> None:
+    _PERF_CACHE[key] = (time.time(), val)
+
+
+log = logging.getLogger(__name__)
+router = APIRouter(prefix="/agents", tags=["agents"])
+
+
+def _svc() -> AgentService:
+    return AgentService()
+
+
+def _http(e: LifecycleError) -> HTTPException:
+    return HTTPException(status_code=e.status, detail=e.message)
+
+
+def _get_agent(slug: str):
+    """Resolve an Agent or 404 (LifecycleError -> HTTPException)."""
+    try:
+        return _svc().get(slug)
+    except LifecycleError as e:
+        raise _http(e)
+
+
+# ── Request/Response Models ──
+
+
+class RunningInstance(BaseModel):
+    agent_id: str
+    session_num: int
+    status: str
+    agent_key: str = ""
+    tick_count: int = 0
+    daily_pnl: float = 0.0
+    realized_pnl: float = 0.0
+    unrealized_pnl: float = 0.0
+    total_pnl: float = 0.0
+    volume: float = 0.0
+    fees: float = 0.0
+    open_count: int = 0
+    closed_count: int = 0
+    win_rate: float = 0.0
+    total_amount_quote: float = 100.0
+    trading_context: str = ""
+    frequency_sec: int = 60
+    execution_mode: str = "loop"
+    risk_limits: dict[str, Any] = {}
+
+
+class AgentSummary(BaseModel):
+    slug: str
+    name: str
+    description: str
+    consultable: bool = False
+    can_trade: bool = False
+    when_to_consult: str = ""
+    agent_key: str = ""
+    denomination: str = ""
+    account: str = ""
+    account_label: str = ""
+    default_config: dict[str, Any] = {}
+    schedule: dict[str, Any] = {}
+    # Agent-level rollups (all history lives at the agent).
+    status: str = "idle"  # "running" if any session is running
+    session_count: int = 0
+    tick_count: int = 0
+    daily_pnl: float = 0.0
+    total_pnl: float = 0.0
+    total_volume: float = 0.0
+    open_positions: int = 0
+    instances: list[RunningInstance] = []
+
+
+class AgentPerformanceModel(BaseModel):
+    # ``agent_id`` is the run id.
+    agent_id: str
+    run_id: str = ""
+    session_num: int = 0  # display_seq from the run stream
+    kind: str = "session"  # session | scheduled
+    status: str = ""
+    realized_pnl: float = 0.0
+    unrealized_pnl: float = 0.0
+    total_pnl: float = 0.0
+    volume: float = 0.0
+    fees: float = 0.0
+    trade_count: int = 0
+    win_rate: float = 0.0
+    open_count: int = 0
+    closed_count: int = 0
+    trips: list[dict[str, Any]] = []
+
+
+class AgentPerformanceResponse(BaseModel):
+    slug: str
+    sessions: list[AgentPerformanceModel] = []
+    totals: dict[str, float] = {}
+
+
+class AgentDetail(BaseModel):
+    slug: str
+    name: str
+    description: str
+    agent_md: str
+    agent_key: str = ""
+    tools: list[str] = []
+    when_to_consult: str = ""
+    objective: dict[str, Any] = {}
+    thesis: dict[str, Any] = {}
+    consultable: bool = False
+    can_trade: bool = False
+    risk_limits: dict[str, Any] = {}
+    denomination: str = ""
+    account: str = ""
+    account_label: str = ""
+    default_config: dict[str, Any] = {}
+    schedule: dict[str, Any] = {}
+    learnings: str = ""
+    status: str = "idle"
+    agent_id: str = ""
+    # RunStore metas, newest first (all kinds) — the one history list.
+    runs: list[dict[str, Any]] = []
+    instances: list[RunningInstance] = []
+
+
+class CreateAgentRequest(BaseModel):
+    name: str
+    description: str = ""
+    instructions: str = ""
+    agent_key: str = ""
+    tools: list[str] = []
+    when_to_consult: str = ""
+    objective: dict[str, Any] = {}
+    thesis: dict[str, Any] = {}
+    risk_limits: dict[str, Any] = {}
+    denomination: str = ""
+    account: str = ""
+    account_label: str = ""
+    default_config: dict[str, Any] = {}
+    schedule: dict[str, Any] = {}
+
+
+class UpdateAgentRequest(BaseModel):
+    """Field patch for the agent spec. Only fields explicitly sent are applied.
+
+    ``content`` is the legacy body-update key (the old endpoint wrote raw
+    AGENT.md text) — it is treated as ``instructions`` (the body); frontmatter
+    fields are patched via their own keys.
+    """
+
+    name: str | None = None
+    description: str | None = None
+    instructions: str | None = None
+    agent_key: str | None = None
+    tools: list[str] | None = None
+    when_to_consult: str | None = None
+    objective: dict[str, Any] | None = None
+    thesis: dict[str, Any] | None = None
+    risk_limits: dict[str, Any] | None = None
+    denomination: str | None = None
+    account: str | None = None
+    account_label: str | None = None
+    default_config: dict[str, Any] | None = None
+    schedule: dict[str, Any] | None = None
+    content: str | None = None  # legacy alias for instructions
+
+
+class UpdateLearningsRequest(BaseModel):
+    content: str
+
+
+class ConsultRequest(BaseModel):
+    task: str
+    context: str = ""
+
+
+class StartAgentRequest(BaseModel):
+    # ``strategy`` is accepted but IGNORED (Agent+Strategy collapse §5.3) —
+    # the dashboard may still send it briefly.
+    strategy: str = ""
+    config: dict[str, Any] = {}
+    trading_context: str = ""
+
+
+class DirectiveRequest(BaseModel):
+    text: str
+    agent_id: str | None = None
+
+
+# ── Performance projection (dashboard rollups) ──
+# Bot-run metrics from the hbot CLI: the run register
+# (``agents/{slug}/bot_runs.jsonl``) supplies the runs, and
+# :func:`hagent.bots.performance.run_performance` computes each run's
+# numbers on demand from hummingbot's own trade records (§3.3 — hagent
+# keeps no ledger).
+
+# Run kinds whose trades are attributed to the agent — sessions and their
+# scheduler-fired variant are the only persisted runs.
+_PERF_KINDS = ("session", "scheduled")
+_HISTORY_LIMIT = 200  # max runs enumerated per agent for rollups
+
+
+def _bot_perf_rows(agent_slug: str) -> list[tuple[dict, dict]]:
+    """(run_record, metrics) per bot run, oldest first — one hbot trade
+    read per run via :func:`hagent.bots.performance.run_performance`."""
+    from hagent.bots import runlog
+    from hagent.bots.performance import run_performance
+
+    open_run = runlog.current(agent_slug)
+    rows: list[tuple[dict, dict]] = []
+    for record in runlog.read(agent_slug):
+        if record.get("type") != "run_start" or not record.get("run_id"):
+            continue
+        report = run_performance(agent_slug, record["run_id"])
+        run = report.get("run") or dict(record)
+        run["status"] = (
+            "running"
+            if open_run and open_run.get("run_id") == record["run_id"]
+            else "closed"
+        )
+        rows.append((run, report.get("metrics") or {}))
+    return rows
+
+
+def _perf_model(run: dict, metrics: dict) -> AgentPerformanceModel:
+    """Map a bot run's :func:`metrics_from_trades` report onto the dashboard
+    model. Net P&L folds fees in and marks the open remainder at the last
+    trade price (the bot lane's simple model); realized/unrealized are not
+    split, so the net lands in ``realized_pnl``/``total_pnl``.
+    """
+    run_id = str(run.get("run_id") or "")
+    net = float(metrics.get("net_pnl_quote") or 0.0)
+    return AgentPerformanceModel(
+        agent_id=run_id,
+        run_id=run_id,
+        session_num=0,
+        kind=str(run.get("mode") or "live"),
+        status=str(run.get("status") or ""),
+        realized_pnl=net,
+        unrealized_pnl=0.0,
+        total_pnl=net,
+        volume=float(metrics.get("volume_quote") or 0.0),
+        fees=float(metrics.get("fees_quote") or 0.0),
+        trade_count=int(metrics.get("n_trades") or 0),
+        win_rate=0.0,
+        open_count=0,
+        closed_count=0,
+    )
+
+
+async def _compute_agent_performance(agent):
+    """Return list of AgentPerformanceModel plus rolled-up totals.
+
+    Covers every bot run in the agent's register, computed on demand from
+    hbot's trade records. The assembled rollup is cached ~30s
+    (``_PERF_CACHE``).
+    """
+    slug = agent.slug
+
+    cached = _cache_get(f"perf:{slug}")
+    if cached is not None:
+        return cached
+
+    sessions: list[AgentPerformanceModel] = []
+    try:
+        for run, metrics in _bot_perf_rows(slug):
+            sessions.append(_perf_model(run, metrics))
+    except Exception as e:
+        log.warning("bot performance rollup (%s) failed: %s", slug, e)
+
+    totals = {
+        "total_pnl": sum(s.total_pnl for s in sessions),
+        "realized_pnl": sum(s.realized_pnl for s in sessions),
+        "unrealized_pnl": sum(s.unrealized_pnl for s in sessions),
+        "volume": sum(s.volume for s in sessions),
+        "fees": sum(s.fees for s in sessions),
+        "open_positions": 0,
+        "trade_count": float(sum(s.trade_count for s in sessions)),
+    }
+    result = (sessions, totals)
+    _cache_set(f"perf:{slug}", result)
+    return result
+
+
+def _instance_from_info(info: dict, perf_by_id: dict) -> RunningInstance:
+    """Build a RunningInstance from an engine info dict (live_only row)."""
+    p = perf_by_id.get(info["agent_id"])
+    return RunningInstance(
+        agent_id=info["agent_id"],
+        session_num=info["session_num"],
+        status=info["status"],
+        tick_count=info["tick_count"],
+        daily_pnl=(p.total_pnl if p else info["daily_pnl"]),
+        realized_pnl=p.realized_pnl if p else 0.0,
+        unrealized_pnl=p.unrealized_pnl if p else 0.0,
+        total_pnl=p.total_pnl if p else 0.0,
+        volume=p.volume if p else 0.0,
+        fees=p.fees if p else 0.0,
+        open_count=p.open_count if p else 0,
+        closed_count=p.closed_count if p else 0,
+        win_rate=p.win_rate if p else 0.0,
+        total_amount_quote=info.get("total_amount_quote", 100),
+        trading_context=info.get("trading_context", ""),
+        frequency_sec=info.get("frequency_sec", 60),
+        agent_key=info.get("agent_key", ""),
+        execution_mode=info.get("execution_mode", "loop"),
+        risk_limits=info.get("risk_limits", {}),
+    )
+
+
+async def _build_agent_summary(agent) -> AgentSummary:
+    """Roll up RunStore + engine + performance state for one agent."""
+    try:
+        sessions_perf, totals = await _compute_agent_performance(agent)
+    except Exception as e:
+        log.warning("compute_agent_performance(%s) failed: %s", agent.slug, e)
+        sessions_perf, totals = [], {}
+    perf_by_id = {p.agent_id: p for p in sessions_perf}
+
+    metas = get_run_store().list_runs(agent.slug, limit=_HISTORY_LIMIT)
+
+    infos = _svc().list_runs(agent.slug, live_only=True)
+    status = "idle"
+    tick_count = 0
+    instances: list[RunningInstance] = []
+    for info in infos:
+        inst = _instance_from_info(info, perf_by_id)
+        instances.append(inst)
+        if status == "idle":
+            status = inst.status
+            tick_count = inst.tick_count
+
+    if not infos:
+        latest = next((m for m in metas if m.get("kind") in _PERF_KINDS), None)
+        if latest:
+            status = latest.get("status") or "idle"
+
+    # Bot runs are enumerated oldest first; the last row is the latest run.
+    latest_run_pnl = sessions_perf[-1].total_pnl if sessions_perf else 0.0
+
+    return AgentSummary(
+        slug=agent.slug,
+        name=agent.name,
+        description=agent.description,
+        consultable=agent.consultable,
+        can_trade=agent.can_trade,
+        when_to_consult=agent.when_to_consult,
+        agent_key=agent.agent_key,
+        denomination=agent.denomination,
+        account=agent.account,
+        account_label=agent.account_label,
+        default_config=agent.default_config or {},
+        schedule=agent.schedule or {},
+        status=status,
+        session_count=sum(1 for m in metas if m.get("kind") == "session"),
+        tick_count=tick_count,
+        daily_pnl=latest_run_pnl,
+        total_pnl=float(totals.get("total_pnl", 0.0)),
+        total_volume=float(totals.get("volume", 0.0)),
+        open_positions=int(totals.get("open_positions", 0)),
+        instances=instances,
+    )
+
+
+# ── Agent routes ──
+
+
+@router.get("", response_model=list[AgentSummary])
+async def list_agents():
+    """List all Agents with history rollups and live status."""
+    import asyncio as _asyncio
+
+    agents = _svc().list()
+    summaries = await _asyncio.gather(
+        *[_build_agent_summary(a) for a in agents],
+        return_exceptions=True,
+    )
+    return [s for s in summaries if isinstance(s, AgentSummary)]
+
+
+# ── Runs (the one history API) ──
+# NOTE: Starlette matches routes in registration order, so the literal
+# /runs path MUST be registered before the /{slug} catch-all below;
+# otherwise GET /agents/runs/... would match get_agent and 404.
+
+
+@router.get("/runs/{run_id}")
+async def get_run_route(
+    run_id: str,
+    events: bool = False,
+):
+    """One run: RunStore meta (+ live engine overlay), ``?events=true`` inlines
+    the full event envelope list."""
+    try:
+        return _svc().get_run(run_id, include_events=events)
+    except LifecycleError as e:
+        raise _http(e)
+
+
+@router.get("/runs/{run_id}/export")
+async def export_run_route(run_id: str):
+    """Markdown transcript of one run (generated view, §7.1)."""
+    try:
+        return {"run_id": run_id, "markdown": _svc().export_run(run_id)}
+    except LifecycleError as e:
+        raise _http(e)
+
+
+@router.get("/{slug}", response_model=AgentDetail)
+async def get_agent(slug: str):
+    """Get Agent detail: identity, spec fields, and the recent run history."""
+    agent = _get_agent(slug)
+
+    try:
+        sessions_perf, _totals = await _compute_agent_performance(agent)
+    except Exception as e:
+        log.warning("compute_agent_performance(%s) failed: %s", slug, e)
+        sessions_perf = []
+    perf_by_id = {p.agent_id: p for p in sessions_perf}
+
+    runs = _svc().list_runs(slug, limit=50)
+
+    infos = _svc().list_runs(slug, live_only=True)
+    status = "idle"
+    agent_id = ""
+    instances = []
+    for info in infos:
+        inst = _instance_from_info(info, perf_by_id)
+        instances.append(inst)
+        if not agent_id:
+            status = inst.status
+            agent_id = inst.agent_id
+
+    if not infos:
+        latest = next((m for m in runs if m.get("kind") in _PERF_KINDS), None)
+        if latest:
+            status = latest.get("status") or "idle"
+            agent_id = latest.get("run_id", "")
+
+    return AgentDetail(
+        slug=agent.slug,
+        name=agent.name,
+        description=agent.description,
+        agent_md=_svc().store.source_text(slug),
+        agent_key=agent.agent_key,
+        tools=agent.tools,
+        when_to_consult=agent.when_to_consult,
+        objective=agent.objective or {},
+        thesis=agent.thesis or {},
+        consultable=agent.consultable,
+        can_trade=agent.can_trade,
+        risk_limits=agent.risk_limits,
+        denomination=agent.denomination,
+        account=agent.account,
+        account_label=agent.account_label,
+        default_config=agent.default_config or {},
+        schedule=agent.schedule or {},
+        learnings=read_learnings(agent.agent_dir),
+        status=status,
+        agent_id=agent_id,
+        runs=runs,
+        instances=instances,
+    )
+
+
+@router.get("/{slug}/runs")
+async def list_agent_runs(
+    slug: str,
+    kind: str | None = None,
+    limit: int = 50,
+):
+    """Run history for one agent (RunStore metas, newest first, live overlay).
+
+    ``?kind=`` filters (session | scheduled).
+    """
+    _get_agent(slug)
+    return {"runs": _svc().list_runs(slug, kind=kind, limit=limit)}
+
+
+@router.post("", response_model=AgentSummary)
+async def create_agent(req: CreateAgentRequest):
+    """Create a new Agent (identity + spec; AGENT.md is the one spec, §5.3)."""
+    try:
+        agent = _svc().create(
+            name=req.name,
+            description=req.description,
+            instructions=req.instructions,
+            agent_key=req.agent_key,
+            tools=req.tools,
+            when_to_consult=req.when_to_consult,
+            objective=req.objective,
+            thesis=req.thesis,
+            risk_limits=req.risk_limits,
+            denomination=req.denomination,
+            account=req.account,
+            account_label=req.account_label,
+            default_config=req.default_config,
+            schedule=req.schedule,
+        )
+    except LifecycleError as e:
+        raise _http(e)
+    return AgentSummary(
+        slug=agent.slug,
+        name=agent.name,
+        description=agent.description,
+        consultable=agent.consultable,
+        can_trade=agent.can_trade,
+        when_to_consult=agent.when_to_consult,
+        agent_key=agent.agent_key,
+        denomination=agent.denomination,
+        account=agent.account,
+        account_label=agent.account_label,
+        default_config=agent.default_config or {},
+        schedule=agent.schedule or {},
+    )
+
+
+@router.put("/{slug}")
+async def update_agent(slug: str, req: UpdateAgentRequest):
+    """Patch the agent spec (AGENT.md body via ``instructions``, and/or fields)."""
+    patch = req.model_dump(exclude_unset=True)
+    content = patch.pop("content", None)
+    if content is not None and "instructions" not in patch:
+        patch["instructions"] = content
+    if not patch:
+        raise HTTPException(status_code=422, detail="no fields to update")
+    try:
+        _svc().update(slug, patch)
+    except LifecycleError as e:
+        raise _http(e)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    return {"updated": True}
+
+
+@router.delete("/{slug}")
+async def delete_agent(slug: str):
+    """Tombstone an Agent (§5.2): history preserved, slug reserved.
+
+    Refuses (409) while it has running sessions or open positions.
+    """
+    try:
+        return _svc().delete(slug)
+    except LifecycleError as e:
+        raise _http(e)
+
+
+@router.post("/{slug}/consult")
+async def consult_agent(slug: str, req: ConsultRequest):
+    """Run an Agent consult (its brain to completion) and return the answer.
+    Nothing is recorded — the answer is the whole product."""
+    if not req.task:
+        raise HTTPException(status_code=400, detail="task is required")
+
+    try:
+        answer = await _svc().consult(
+            slug,
+            task=req.task,
+            context=req.context,
+        )
+    except LifecycleError as e:
+        raise _http(e)
+    return {"agent": slug, "answer": answer}
+
+
+# ── Performance ──
+
+
+@router.get("/{slug}/performance", response_model=AgentPerformanceResponse)
+async def get_agent_performance(
+    slug: str,
+):
+    """Per-run performance + rollup totals for an agent (bot runs, hbot-read)."""
+    agent = _get_agent(slug)
+    sessions, totals = await _compute_agent_performance(agent)
+    return AgentPerformanceResponse(slug=slug, sessions=sessions, totals=totals)
+
+
+# ── Lifecycle ──
+
+
+@router.post("/{slug}/start")
+async def start_session(
+    slug: str,
+    req: StartAgentRequest,
+):
+    """Start a session — the stateful unit of capital engagement. With
+    ``dry_run: true`` (or ``execution_mode: "dry-run"``) in the config it
+    instead simulates ONE tick in memory and returns ``{"report": <markdown>}``
+    — nothing is recorded and no run exists afterward.
+
+    The AGENT.md is the one spec (§5.3): launch config merges over its
+    ``default_config``; a legacy ``strategy`` field in the request is ignored.
+    """
+    cfg = dict(req.config or {})
+    dry_run = bool(cfg.get("dry_run")) or cfg.get("execution_mode") == "dry-run"
+    try:
+        if dry_run:
+            return await _svc().dry_run(
+                slug,
+                config=cfg,
+                trading_context=req.trading_context,
+            )
+        return await _svc().run(
+            slug,
+            config=cfg,
+            trading_context=req.trading_context,
+        )
+    except LifecycleError as e:
+        raise _http(e)
+
+
+async def _lifecycle_verb(slug: str, agent_id: str | None, verb: str) -> dict:
+    try:
+        return await _svc().control(slug, verb, agent_id=agent_id)
+    except LifecycleError as e:
+        raise _http(e)
+
+
+@router.post("/{slug}/stop")
+async def stop_agent(
+    slug: str,
+    agent_id: str | None = None,
+):
+    """Stop a running session. If agent_id given, stop that instance; else all."""
+    return await _lifecycle_verb(slug, agent_id, "stop")
+
+
+@router.post("/{slug}/shutdown")
+async def shutdown_agent(
+    slug: str,
+    agent_id: str | None = None,
+):
+    """Emergency shutdown: wind down positions/orders per shutdown.md, then stop.
+
+    Escalation above the plain (position-preserving) ``/stop``. If ``agent_id`` is
+    given, only that instance is wound down; otherwise every running session of
+    this agent is.
+    """
+    return await _lifecycle_verb(slug, agent_id, "shutdown")
+
+
+@router.post("/{slug}/pause")
+async def pause_agent(
+    slug: str,
+    agent_id: str | None = None,
+):
+    """Pause a running session."""
+    return await _lifecycle_verb(slug, agent_id, "pause")
+
+
+@router.post("/{slug}/resume")
+async def resume_agent(
+    slug: str,
+    agent_id: str | None = None,
+):
+    """Resume a paused session."""
+    return await _lifecycle_verb(slug, agent_id, "resume")
+
+
+@router.post("/{slug}/directive")
+async def inject_directive(
+    slug: str,
+    req: DirectiveRequest,
+):
+    """Queue an operator directive for the agent's running session(s)."""
+    if not req.text:
+        raise HTTPException(status_code=400, detail="text is required")
+    try:
+        return _svc().inject_directive(slug, req.text, agent_id=req.agent_id)
+    except LifecycleError as e:
+        raise _http(e)
+
+
+# ── Learnings (agent-level) ──
+
+
+@router.get("/{slug}/learnings")
+async def get_learnings(slug: str):
+    """Read the agent's learnings (curated agent memory, §7.1)."""
+    agent = _get_agent(slug)
+    return {"content": read_learnings(agent.agent_dir)}
+
+
+@router.put("/{slug}/learnings")
+async def update_learnings(
+    slug: str,
+    req: UpdateLearningsRequest,
+):
+    """Replace the agent's learnings.md (operator curation)."""
+    agent = _get_agent(slug)
+    learnings_path(agent.agent_dir).write_text(req.content)
+    return {"updated": True}
+
+
+# ── Routines / reports ──
+
+
+@router.get("/{slug}/routines")
+async def get_agent_routines(slug: str):
+    """List routines owned by this agent (``agents/{slug}/routines``)."""
+    _get_agent(slug)
+    from hagent.routine_store import get_routine_store
+
+    store = get_routine_store()
+    all_routines = store.list_routines()
+    prefix = f"{slug}/"
+    return [r for r in all_routines if r.get("name", "").startswith(prefix)]
+
+
+@router.get("/{slug}/reports")
+async def get_agent_reports(
+    slug: str,
+    limit: int = 50,
+):
+    """Get reports generated by this agent's routines."""
+    _get_agent(slug)
+    from hagent.reports import list_reports
+
+    prefix = f"{slug}/"
+    reports, _total = list_reports(source_type="routine", search=slug, limit=limit)
+    matched = [r for r in reports if r.get("source_name", "").startswith(prefix)]
+    return {
+        "reports": [ReportSummary(**r).model_dump() for r in matched],
+        "total": len(matched),
+    }

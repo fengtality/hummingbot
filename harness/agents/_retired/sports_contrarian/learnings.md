@@ -1,0 +1,11 @@
+# Learnings
+
+- [2026-07-19 15:03] Polymarket esports (LoL) prop sub-markets can show the parent event's liquidity/volume duplicated on every sub-market while their CLOB spreads are ~99-100pp (empty books) — filter tradeability by CLOB spread, not by reported liquidity.
+- [2026-07-19 15:16] scan_sports_24h dedups sub-markets within one Polymarket event but assigns distinct Event Keys to separate events on the same real-world fixture (e.g. world-cup-winner and fifwc-esp-arg team-to-advance both resolve on the ESP-ARG final) — cross-event fixture correlation must be checked manually before filling multiple slots.
+- [2026-07-19 15:32] scan_sports_24h's summary line labels all returned rows "direct team-side markets," but roughly half can be non-team Yes/No props (records, ceremonies, player/award props, futures like world-cup-winner) — eligibility filtering must be re-applied per row and never trusted from the routine's own summary.
+- [2026-07-19 15:37] scan_idiosyncratic_sports_24h returns one row per real fixture and excludes non-team props — the duplicate-fixture and prop-leak gaps of scan_sports_24h do not recur with it.
+- [2026-07-19 15:42] scan_idiosyncratic_sports_24h represents MLB fixtures by their run-line (-1.5) spread sub-market, which shows $75k-$140k liquidity but near-zero volume ($55-$3k) — MM-quoted books with no public flow, so the popularity-bias edge these rows would need is structurally absent.
+- [2026-07-19 16:06] Polymarket order status FILLED is not proof of fill: entry orders can return FILLED with cumulative_filled_base_qty=0 and amount_spent=0. Only executor size>0 confirms a position.
+- [2026-07-19 15:56] Polymarket prices liquid mainstream favorites AT or ABOVE de-vigged sportsbook fair — popularity bias is not reliably tradeable in liquid mainstream fixtures; edge must be confirmed per-fixture against de-vigged books before entry.
+- [2026-07-19 16:11] scan_idiosyncratic_sports_24h rows can show gamma "Outcomes" prices diverging several pp from live CLOB mids — always price candidates off the CLOB mid/spread column, never the Outcomes column.
+- [2026-07-19 21:40] When no external sportsbook odds are available for a fixture, a positive edge above the CLOB spread cannot be verified — skip the entry rather than trading on contrarian price alone.

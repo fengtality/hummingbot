@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Polymarket Idiosyncratic Sports Fixtures — Next 24 Hours</title>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<style>
+  :root {
+    --bg: #0d1117; --surface: #161b22; --border: #30363d;
+    --text: #e6edf3; --text-muted: #8b949e;
+    --green: #3fb950; --red: #f85149; --blue: #58a6ff;
+  }
+  :root.light {
+    --bg: #ffffff; --surface: #f6f8fa; --border: #d0d7de;
+    --text: #1f2328; --text-muted: #656d76;
+    --green: #1a7f37; --red: #cf222e; --blue: #0969da;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+    font-size: 14px; line-height: 1.6; padding: 24px; max-width: 1400px; margin: 0 auto;
+  }
+  .report-header {
+    display: flex; justify-content: space-between; align-items: baseline;
+    border-bottom: 1px solid var(--border); padding-bottom: 16px; margin-bottom: 24px;
+  }
+  .report-header h1 { font-size: 20px; }
+  .report-header .meta { color: var(--text-muted); font-size: 12px; }
+  .report-header .meta span { margin-left: 16px; }
+  .kpi-bar { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
+  .kpi-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+    padding: 16px 20px; min-width: 150px; flex: 1;
+  }
+  .kpi-card .label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); }
+  .kpi-card .value { font-size: 24px; font-weight: 700; margin: 4px 0; }
+  .kpi-card .delta { font-size: 12px; }
+  .kpi-card .delta.up { color: var(--green); }
+  .kpi-card .delta.down { color: var(--red); }
+  .section { margin-bottom: 32px; }
+  .section-md { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 16px 20px; }
+  .section-md h1, .section-md h2, .section-md h3 { color: var(--text); margin: 12px 0 6px; }
+  .section-md h1 { font-size: 18px; } .section-md h2 { font-size: 16px; } .section-md h3 { font-size: 14px; }
+  .section-md p { margin: 6px 0; }
+  .section-md pre { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 12px; overflow-x: auto; font-size: 13px; }
+  .section-md code { background: var(--bg); padding: 2px 6px; border-radius: 3px; font-size: 13px; }
+  .section-md pre code { background: none; padding: 0; }
+  .section-md ul, .section-md ol { padding-left: 20px; }
+  .section-md a { color: var(--blue); }
+  .section-table { overflow-x: auto; }
+  .section-table table {
+    width: 100%; border-collapse: collapse; font-size: 13px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 8px; overflow: hidden;
+  }
+  .section-table th {
+    background: var(--bg); text-align: left; padding: 8px 12px;
+    font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;
+    color: var(--text-muted); border-bottom: 1px solid var(--border);
+  }
+  .section-table td { padding: 8px 12px; border-bottom: 1px solid var(--border); }
+  .section-table tr:nth-child(even) td { background: rgba(255,255,255,0.02); }
+  .section-table tr:last-child td { border-bottom: none; }
+  .plotly-chart { min-height: 400px; margin-bottom: 24px; width: 100%; overflow: hidden; }
+  .plotly-chart .js-plotly-plot, .plotly-chart .plot-container, .plotly-chart .plotly { width: 100% !important; }
+</style>
+</head>
+<body>
+<div class="report-header">
+  <h1>Polymarket Idiosyncratic Sports Fixtures — Next 24 Hours</h1>
+  <div class="meta">
+    <span>2026-07-27 05:45 UTC</span>
+    <span>routine: scan_idiosyncratic_sports_24h</span><span>#polymarket</span><span>#sports</span><span>#fixtures</span><span>#deduplicated</span>
+  </div>
+</div>
+<div class="kpi-bar"><div class="kpi-card"><div class="label">Distinct fixtures</div><div class="value">10</div></div><div class="kpi-card"><div class="label">Raw near-term markets</div><div class="value">126</div></div></div>
+<div class="section section-md"><pre style='white-space:pre-wrap'>Scanned 90 fixture events / 126 near-term markets; returned 10 trade-oriented markets from 10 distinct real fixtures. Non-fixture futures, awards, records, media props, totals, exact scores, and duplicate sub-events were excluded.</pre></div>
+<div class="section section-table"><table><thead><tr><th>Fixture Key</th><th>Event ID</th><th>Event</th><th>Market</th><th>Market ID</th><th>Condition ID</th><th>Outcomes</th><th>CLOB</th><th>Ends UTC</th><th>Hours</th><th>Liquidity</th><th>Volume</th><th>Event Slug</th><th>URL</th></tr></thead><tbody><tr><td>lol-dk-hle1-2026-07-27</td><td>745587</td><td>LoL: Dplus KIA vs Hanwha Life Esports (BO1) - KeSPA Cup Group Stage</td><td>LoL: Dplus KIA vs Hanwha Life Esports (BO1) - KeSPA Cup Group Stage</td><td>3093297</td><td>0xbab76b13e5049ca8da627ceafdffd6ba29ea340af7a69df396eccb7561c6bc1b</td><td>Dplus KIA: 34.5%; Hanwha Life Esports: 65.5%</td><td>Dplus KIA mid 34.5% / spread 1.0pp; Hanwha Life Esports mid 65.5% / spread 1.0pp</td><td>2026-07-27T12:45:00+00:00</td><td>7.00</td><td>$157,051</td><td>$55,909</td><td>lol-dk-hle1-2026-07-27</td><td>https://polymarket.com/event/lol-dk-hle1-2026-07-27</td></tr>
+<tr><td>lol-kt-gen-2026-07-27</td><td>745588</td><td>LoL: KT Rolster vs Gen.G (BO1) - KeSPA Cup Group Stage</td><td>LoL: KT Rolster vs Gen.G (BO1) - KeSPA Cup Group Stage</td><td>3093304</td><td>0x799da0c487f5ab2872f05195f7c1dbabbdf28b6a6fcb0e89bdc059d7ebab4750</td><td>KT Rolster: 32.5%; Gen.G: 67.5%</td><td>KT Rolster mid 32.5% / spread 1.0pp; Gen.G mid 67.5% / spread 1.0pp</td><td>2026-07-27T13:30:00+00:00</td><td>7.75</td><td>$146,747</td><td>$166,631</td><td>lol-kt-gen-2026-07-27</td><td>https://polymarket.com/event/lol-kt-gen-2026-07-27</td></tr>
+<tr><td>lol-t1-ns-2026-07-27</td><td>745591</td><td>LoL: T1 vs Nongshim Red Force (BO1) - KeSPA Cup Group Stage</td><td>LoL: T1 vs Nongshim Red Force (BO1) - KeSPA Cup Group Stage</td><td>3093335</td><td>0xdcd3948e813ac66da8a604883f4cc02f7d3a86cbfb6ec5650cec05694850ed8e</td><td>T1: 68.5%; Nongshim Red Force: 31.5%</td><td>T1 mid 68.5% / spread 1.0pp; Nongshim Red Force mid 31.5% / spread 1.0pp</td><td>2026-07-27T15:45:00+00:00</td><td>10.00</td><td>$133,784</td><td>$33,445</td><td>lol-t1-ns-2026-07-27</td><td>https://polymarket.com/event/lol-t1-ns-2026-07-27</td></tr>
+<tr><td>lol-dk-t1-2026-07-27</td><td>745589</td><td>LoL: Dplus KIA vs T1 (BO1) - KeSPA Cup Group Stage</td><td>LoL: Dplus KIA vs T1 (BO1) - KeSPA Cup Group Stage</td><td>3093311</td><td>0xd58aa21e48555a4f12eaf634bf513b10d00e380c365a13d90d725d774f5efd23</td><td>Dplus KIA: 29.5%; T1: 70.5%</td><td>Dplus KIA mid 29.5% / spread 1.0pp; T1 mid 70.5% / spread 1.0pp</td><td>2026-07-27T14:15:00+00:00</td><td>8.50</td><td>$133,770</td><td>$41,984</td><td>lol-dk-t1-2026-07-27</td><td>https://polymarket.com/event/lol-dk-t1-2026-07-27</td></tr>
+<tr><td>lol-t1-dnf-2026-07-27</td><td>745594</td><td>LoL: T1 vs DN SOOPers (BO1) - KeSPA Cup Group Stage</td><td>LoL: T1 vs DN SOOPers (BO1) - KeSPA Cup Group Stage</td><td>3093349</td><td>0xde9ebb2f290bc03104ef13f869ddbf9d78a1f9391f6335455a03b1baea5fcf01</td><td>T1: 77.5%; DN SOOPers: 22.5%</td><td>T1 mid 77.5% / spread 1.0pp; DN SOOPers mid 22.5% / spread 1.0pp</td><td>2026-07-27T17:15:00+00:00</td><td>11.50</td><td>$116,527</td><td>$25,053</td><td>lol-t1-dnf-2026-07-27</td><td>https://polymarket.com/event/lol-t1-dnf-2026-07-27</td></tr>
+<tr><td>lol-genga-foxy-2026-07-27</td><td>733056</td><td>LoL: Gen.G Global Academy vs BNK FearX Youth (BO3) - LCK Challengers League Rounds 3-4 Trial Group</td><td>LoL: Gen.G Global Academy vs BNK FearX Youth (BO3) - LCK Challengers League Rounds 3-4 Trial Group</td><td>3029565</td><td>0x73a4901c49632363b715fa73791d7fd542af6d1e7b98bd001e742414f8c2b126</td><td>Gen.G Global Academy: 28.0%; BNK FearX Youth: 72.0%</td><td>Gen.G Global Academy mid 28.0% / spread 2.0pp; BNK FearX Youth mid 72.0% / spread 2.0pp</td><td>2026-07-27T16:00:00+00:00</td><td>10.25</td><td>$116,294</td><td>$14,488</td><td>lol-genga-foxy-2026-07-27</td><td>https://polymarket.com/event/lol-genga-foxy-2026-07-27</td></tr>
+<tr><td>lol-hle1-drx-2026-07-27</td><td>745590</td><td>LoL: Hanwha Life Esports vs Kiwoom DRX (BO1) - KeSPA Cup Group Stage</td><td>LoL: Hanwha Life Esports vs Kiwoom DRX (BO1) - KeSPA Cup Group Stage</td><td>3093318</td><td>0xbd4ce9bd5bb45a9bc37099285159ffcc0f09a1e8091558a5526e4628f67a189a</td><td>Hanwha Life Esports: 65.5%; Kiwoom DRX: 34.5%</td><td>Hanwha Life Esports mid 65.5% / spread 1.0pp; Kiwoom DRX mid 34.5% / spread 1.0pp</td><td>2026-07-27T15:00:00+00:00</td><td>9.25</td><td>$109,974</td><td>$59,031</td><td>lol-hle1-drx-2026-07-27</td><td>https://polymarket.com/event/lol-hle1-drx-2026-07-27</td></tr>
+<tr><td>val-g2-kc1-2026-07-27</td><td>744992</td><td>Valorant: G2 Gozen vs Karmine Corp GC (BO3) - VCT Game Changers EMEA Group Stage</td><td>Valorant: G2 Gozen vs Karmine Corp GC (BO3) - VCT Game Changers EMEA Group Stage</td><td>3090491</td><td>0xb71223203419c37345c3f268747908c09c879f121c59f753bdb51c8a89b6faf3</td><td>G2 Gozen: 80.5%; Karmine Corp GC: 19.5%</td><td>G2 Gozen mid 80.5% / spread 1.0pp; Karmine Corp GC mid 19.5% / spread 1.0pp</td><td>2026-07-28T00:00:00+00:00</td><td>18.25</td><td>$3,674</td><td>$2,266</td><td>val-g2-kc1-2026-07-27</td><td>https://polymarket.com/event/val-g2-kc1-2026-07-27</td></tr>
+<tr><td>mlb-sea-tex-2026-07-27</td><td>729201</td><td>Seattle Mariners vs. Texas Rangers</td><td>Spread: Texas Rangers (-1.5)</td><td>3115925</td><td>0x5f0c462c6bcdd4c8a9f4b7aceba4a05f62d292bdc21b169f69d2b4a6212f523e</td><td>Texas Rangers: 28.5%; Seattle Mariners: 71.5%</td><td>Texas Rangers mid 28.5% / spread 1.0pp; Seattle Mariners mid 71.5% / spread 1.0pp</td><td>2026-07-27T18:35:00+00:00</td><td>12.83</td><td>$40,572</td><td>$383</td><td>mlb-sea-tex-2026-07-27</td><td>https://polymarket.com/event/mlb-sea-tex-2026-07-27</td></tr>
+<tr><td>mlb-phi-mia-2026-07-27</td><td>729203</td><td>Philadelphia Phillies vs. Miami Marlins</td><td>Spread: Philadelphia Phillies (-1.5)</td><td>3115947</td><td>0x9f35e753b35f5e6c9dc1eacde28bb41c5434348e52ed0ba9647191ed62928326</td><td>Philadelphia Phillies: 47.0%; Miami Marlins: 53.0%</td><td>Philadelphia Phillies mid 47.0% / spread 2.0pp; Miami Marlins mid 53.0% / spread 2.0pp</td><td>2026-07-27T22:40:00+00:00</td><td>16.91</td><td>$30,100</td><td>$1,682</td><td>mlb-phi-mia-2026-07-27</td><td>https://polymarket.com/event/mlb-phi-mia-2026-07-27</td></tr></tbody></table></div>
+<script>
+window.addEventListener('message', function(e) {
+  if (e.data && e.data.type === 'set-theme') {
+    document.documentElement.classList.toggle('light', e.data.theme === 'light');
+  }
+});
+window.addEventListener('load', function() {
+  document.querySelectorAll('.plotly-chart .js-plotly-plot').forEach(function(el) {
+    if (window.Plotly) Plotly.relayout(el, { autosize: true, width: undefined });
+  });
+});
+window.addEventListener('resize', function() {
+  document.querySelectorAll('.plotly-chart .js-plotly-plot').forEach(function(el) {
+    if (window.Plotly) Plotly.Plots.resize(el);
+  });
+});
+</script>
+</body>
+</html>

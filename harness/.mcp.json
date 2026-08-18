@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "hagent": {
+      "type": "stdio",
+      "command": "uv",
+      "args": [
+        "run",
+        "python",
+        "-m",
+        "mcp_servers.hagent"
+      ],
+      "env": {}
+    }
+  }
+}

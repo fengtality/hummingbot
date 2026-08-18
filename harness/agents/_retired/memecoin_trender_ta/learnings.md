@@ -1,0 +1,14 @@
+# Learnings
+
+- [2026-07-18 20:37] 5UUH9RTDiSpq closed via take_profit at +0.0014 SOL (~7% on 0.02 quote); fitted TP/SL barriers delivered a clean exit on a trending memecoin — TA-fitted barriers are working as intended.
+- [2026-07-18 22:07] [2026-07-18] Ge87EtsjwRQb-SOL FAILED via stop_loss at entry 0.000166043, realized +0.0000 SOL — executor failed on stop exit, likely thin liquidity at the stop level; token should be cooled down per stop_loss_cooldown rule.
+- [2026-07-18 22:17] [2026-07-18] B4ptaVsUe6Yb-SOL CLOSED via stop_loss, realized -0.0016 SOL — second consecutive SL close triggering 6-tick stand-down; token added to cooldown per stop_loss_cooldown rule.
+- [2026-07-18 23:02] [2026-07-18] attribute_to_run in manage_executors(action="create") is reserved for operator cleanup — omit it when creating executors from within an agent run; attribution is automatic.
+- [2026-07-19 00:08] [2026-07-18] FEBU (4ko5tSr5o3H4) SL cooldown blocked entry — platform enforces the 4h blacklist independently; check learnings AND expect platform block for any token not already in learnings.
+- [2026-07-19 01:20] [2026-07-19] Watchdog executor failures are a recurring infra pattern (4 occurrences this session): DKu9kykSfbN5-SOL (-0.0003), Dz9mQ9NzkBcC-SOL (+0.0000), 6ehEcTMCc85a-SOL (-0.0002), and 68Nq68CrtLVp-SOL (-0.0004) all failed via watchdog health timeout — system otherwise healthy with concurrent positions running normally; watchdog fails appear to be an executor infra issue, not a signal-quality or liquidity problem.
+- [2026-07-19 00:30] [2026-07-19] BCdwQBAn8dYB-SOL CLOSED via time_limit, realized -0.0001 SOL — routine time-limit exit, no signal quality issue; token eligible for re-entry after cooldown check.
+- [2026-07-19 00:44] [2026-07-19] CRED (CREDBHvVqREBCAxMihzr8D1nepHMr2gmQoZWpmgGmeta) blocked by platform SL cooldown on entry attempt — was stopped out within 4h; platform enforces blacklist independently of agent learnings.
+- [2026-07-19 00:46] [2026-07-19] HBULL (7V6Sk63y8Rr1) blocked by platform SL cooldown on entry attempt — stopped out within 4h; appears in scan trending but platform enforces the blacklist independently; no prior entry visible in this session's learnings.
+- [2026-07-19 01:05] [2026-07-19] CVhWiQ2SBhpT (WINGIT) CLOSED via stop_loss, realized -0.0008 SOL — added to 4h SL cooldown; prior time_limit close at near-zero PnL suggests token has weak follow-through momentum.
+- [2026-07-26 19:46] position_spot executor creation requires `chain_network: "solana-mainnet-beta"` in the config — omitting it causes a 500 validation error; the scan routine's entry_template includes it as a reminder.
+- [2026-07-26 20:40] memecoin_entry_signal's "already held" filter relies on live executor fills — in paper/smoke mode no fills are recorded, so the routine may propose a token already held as a paper position.

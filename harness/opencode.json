@@ -1,0 +1,16 @@
+{
+  "mcp": {
+    "hagent": {
+      "type": "local",
+      "command": [
+        "uv",
+        "run",
+        "python",
+        "-m",
+        "mcp_servers.hagent"
+      ],
+      "enabled": true
+    }
+  },
+  "$schema": "https://opencode.ai/config.json"
+}

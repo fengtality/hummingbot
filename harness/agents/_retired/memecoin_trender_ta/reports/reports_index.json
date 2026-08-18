@@ -1,0 +1,72 @@
+[
+  {
+    "id": "90852a",
+    "title": "TA Read \u2014 EE3zk9Fxp9\u2026 1M (60 bars)",
+    "filename": "20260719_012536_ta_read_ee3zk9fxp9_1m_60_bars_90852a.html",
+    "created_at": "2026-07-19T01:25:36.760393+00:00",
+    "source_type": "routine",
+    "source_name": "token_ta_read",
+    "tags": [
+      "solana",
+      "technical-analysis",
+      "memecoin"
+    ],
+    "agent": "memecoin_trender_ta"
+  },
+  {
+    "id": "4066ea",
+    "title": "TA Read \u2014 GjvW8JQSpK\u2026 1M (60 bars)",
+    "filename": "20260719_012842_ta_read_gjvw8jqspk_1m_60_bars_4066ea.html",
+    "created_at": "2026-07-19T01:28:42.400440+00:00",
+    "source_type": "routine",
+    "source_name": "token_ta_read",
+    "tags": [
+      "solana",
+      "technical-analysis",
+      "memecoin"
+    ],
+    "agent": "memecoin_trender_ta"
+  },
+  {
+    "id": "d33823",
+    "title": "TA Read \u2014 6yv1EcBitV\u2026 1M (60 bars)",
+    "filename": "20260726_194612_ta_read_6yv1ecbitv_1m_60_bars_d33823.html",
+    "created_at": "2026-07-26T19:46:12.672563+00:00",
+    "source_type": "routine",
+    "source_name": "token_ta_read",
+    "tags": [
+      "solana",
+      "technical-analysis",
+      "memecoin"
+    ],
+    "agent": "memecoin_trender_ta"
+  },
+  {
+    "id": "5046b9",
+    "title": "TA Read \u2014 Fex8CSkNXf\u2026 1M (60 bars)",
+    "filename": "20260726_194809_ta_read_fex8csknxf_1m_60_bars_5046b9.html",
+    "created_at": "2026-07-26T19:48:09.051928+00:00",
+    "source_type": "routine",
+    "source_name": "token_ta_read",
+    "tags": [
+      "solana",
+      "technical-analysis",
+      "memecoin"
+    ],
+    "agent": "memecoin_trender_ta"
+  },
+  {
+    "id": "24e332",
+    "title": "TA Read \u2014 HMzvsEEmtz\u2026 1M (60 bars)",
+    "filename": "20260726_195005_ta_read_hmzvseemtz_1m_60_bars_24e332.html",
+    "created_at": "2026-07-26T19:50:05.615096+00:00",
+    "source_type": "routine",
+    "source_name": "token_ta_read",
+    "tags": [
+      "solana",
+      "technical-analysis",
+      "memecoin"
+    ],
+    "agent": "memecoin_trender_ta"
+  }
+]
