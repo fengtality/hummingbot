@@ -11,18 +11,21 @@ from typing import Optional
 import typer
 
 from hummingbot.cli.commands import (
+    backtest as backtest_cmd,
     balance as balance_cmd,
     config as config_cmd,
     connect as connect_cmd,
     create as create_cmd,
     deploy as deploy_cmd,
     doctor as doctor_cmd,
+    executor as executor_cmd,
     history as history_cmd,
     import_cmd,
     logs as logs_cmd,
     start as start_cmd,
     status as status_cmd,
     stop as stop_cmd,
+    trades as trades_cmd,
     update as update_cmd,
 )
 from hummingbot.cli.output import SortedCommandsGroup
@@ -72,8 +75,12 @@ app.command("stop")(stop_cmd.stop)
 app.command("status")(status_cmd.status)
 app.command("logs")(logs_cmd.logs)
 app.command("history")(history_cmd.history)
+app.command("trades")(trades_cmd.trades)
+app.command("backtest")(backtest_cmd.backtest)
 app.command("update")(update_cmd.update)
 app.command("doctor")(doctor_cmd.doctor)
+# v2 executor surface — session engine + executor-granular control (spawn/stop/list/status/price).
+app.add_typer(executor_cmd.app, name="executor")
 
 
 def main() -> None:

@@ -50,6 +50,9 @@ def start(
         False, "--controller", help="Force controller type (only needed if the name collides across types)."),
     replace: bool = typer.Option(
         False, "--replace", help="If a bot is already running, stop it first, then start this one."),
+    paper: bool = typer.Option(
+        False, "--paper", help="Paper-trade every connector (simulated fills against live books; "
+                               "spot connectors only)."),
     foreground: bool = typer.Option(
         False, "--foreground", help="Run the bot in the foreground (use as a container's main process)."),
     password_stdin: bool = typer.Option(
@@ -66,13 +69,14 @@ def start(
     exists under more than one type. By default the bot runs detached (the command returns); pass
     --foreground to run it in the foreground, e.g. as a Docker container's main process."""
     record = launch(file=file, v1=v1, v2=v2, controller=controller, replace=replace,
-                    foreground=foreground, password_stdin=password_stdin,
+                    paper=paper, foreground=foreground, password_stdin=password_stdin,
                     auto_set_permissions=auto_set_permissions, timeout=timeout)
     emit(record, render_kv(record, title="start"), as_json)
 
 
 def launch(*, file: Optional[str], v1: bool = False, v2: bool = False, controller: bool = False,
-           replace: bool = False, foreground: bool = False, password_stdin: bool = False,
+           replace: bool = False, paper: bool = False, foreground: bool = False,
+           password_stdin: bool = False,
            auto_set_permissions: Optional[str] = None, timeout: float = 120.0) -> dict:
     """The core of ``hbot start`` — resolve, spawn, wait for readiness; returns the start record.
 
@@ -139,6 +143,7 @@ def launch(*, file: Optional[str], v1: bool = False, v2: bool = False, controlle
     # detached log). The password is passed to the child via env, never on argv.
     _, password = login(password_stdin=password_stdin)
 
+    _ensure_instance_tree()
     bot.bot_dir().mkdir(parents=True, exist_ok=True)
     bot.write_meta({
         "name": name,
@@ -146,6 +151,7 @@ def launch(*, file: Optional[str], v1: bool = False, v2: bool = False, controlle
         "file": file,
         "config": config_file_name,
         "script_config": v2_conf,
+        "paper": paper,
         "started_at": time.time(),
     })
 
@@ -158,6 +164,8 @@ def launch(*, file: Optional[str], v1: bool = False, v2: bool = False, controlle
         cmd += ["--auto-set-permissions", auto_set_permissions]
 
     env = dict(os.environ, HBOT_PASSWORD=password)
+    if paper:
+        env["HBOT_PAPER_MODE"] = "1"
 
     if foreground:
         # Replace this process with the engine so the bot runs in the FOREGROUND — the right shape for a
@@ -170,6 +178,32 @@ def launch(*, file: Optional[str], v1: bool = False, v2: bool = False, controlle
         os.execve(sys.executable, cmd, env)  # never returns
 
     return _spawn_detached(cmd, env, name, timeout)
+
+
+def _ensure_instance_tree() -> None:
+    """A fresh instance prefix (HBOT_PREFIX) has none of the dirs/files the
+    engine assumes; create them so any prefix is startable. No-op on the
+    repo-root install, which already has all of this."""
+    import shutil
+
+    from hummingbot import root_path
+    from hummingbot.client.settings import CONF_DIR_PATH
+
+    (Path(prefix_path()) / "logs").mkdir(parents=True, exist_ok=True)
+    for sub in ("strategies", "scripts", "controllers", "connectors"):
+        (CONF_DIR_PATH / sub).mkdir(parents=True, exist_ok=True)
+    log_conf = CONF_DIR_PATH / "hummingbot_logs.yml"
+    if not log_conf.exists():
+        template = root_path() / "hummingbot" / "templates" / "hummingbot_logs_TEMPLATE.yml"
+        if template.exists():
+            shutil.copy(template, log_conf)
+    # Code stays in the repo: the engine resolves scripts/controllers relative
+    # to its cwd (the prefix), so link them back to the repo's dirs.
+    for code_dir in ("scripts", "controllers"):
+        link = Path(prefix_path()) / code_dir
+        target = root_path() / code_dir
+        if target.exists() and not (link.exists() or link.is_symlink()):
+            link.symlink_to(target)
 
 
 def _spawn_detached(cmd: list, env: dict, name: str, timeout: float) -> dict:

@@ -21,6 +21,15 @@ class ConnectorManager:
     - Manage connector lifecycle independently of strategies
     """
 
+    # Process-wide overrides set by the hbot engine before bootstrap:
+    # - ephemeral_api_keys: {connector_name: {field: value}} injected via the
+    #   HBOT_CREDENTIALS env var (scrubbed after parse) — takes strict precedence
+    #   over the keystore, never written to disk.
+    # - paper_mode: create every connector as its paper-trade wrapper, registered
+    #   UNDER ITS OWN NAME so strategies/executors reference connectors unchanged.
+    ephemeral_api_keys: Dict[str, Dict[str, str]] = {}
+    paper_mode: bool = False
+
     def __init__(self, client_config: ClientConfigAdapter):
         """
         Initialize the connector manager.
@@ -57,16 +66,18 @@ class ConnectorManager:
                 self._logger.warning(f"Connector {connector_name} already exists")
                 return self.connectors[connector_name]
 
-            # Handle paper trading connector names
+            # Handle paper trading connector names. In engine-wide paper mode
+            # (`hbot start --paper`) EVERY connector becomes its paper-trade wrapper
+            # but keeps its own name, so strategy/executor configs run unchanged.
+            paper = self.paper_mode or connector_name.endswith("_paper_trade")
             if connector_name.endswith("_paper_trade"):
                 base_connector_name = connector_name.replace("_paper_trade", "")
-                conn_setting = AllConnectorSettings.get_connector_settings()[base_connector_name]
             else:
                 base_connector_name = connector_name
-                conn_setting = AllConnectorSettings.get_connector_settings()[connector_name]
+            conn_setting = AllConnectorSettings.get_connector_settings()[base_connector_name]
 
             # Handle paper trading
-            if connector_name.endswith("paper_trade"):
+            if paper:
 
                 base_connector = base_connector_name
                 connector = create_paper_trade_market(
@@ -81,7 +92,9 @@ class ConnectorManager:
                         connector.set_balance(asset, balance)
             else:
                 # Create live connector
-                keys = api_keys or Security.api_keys(connector_name)
+                keys = (api_keys
+                        or self.ephemeral_api_keys.get(connector_name)
+                        or Security.api_keys(connector_name))
                 if not keys and not conn_setting.uses_gateway_generic_connector():
                     raise ValueError(f"API keys required for live trading connector '{connector_name}'. "
                                      f"Either provide API keys or use a paper trade connector.")

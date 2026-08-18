@@ -3,11 +3,12 @@ from decimal import Decimal
 from enum import Enum
 from os import DirEntry, scandir
 from os.path import exists, join
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, List, NamedTuple, Optional, Set, Union, cast
 
 from pydantic import SecretStr
 
-from hummingbot import get_strategy_list, root_path
+from hummingbot import get_strategy_list, prefix_path, root_path
 from hummingbot.core.data_type.trade_fee import TradeFeeSchema
 
 if TYPE_CHECKING:
@@ -27,9 +28,12 @@ rate_oracle_pairs: List[str] = []
 KEYFILE_PREFIX = "key_file_"
 KEYFILE_POSTFIX = ".yml"
 ENCYPTED_CONF_POSTFIX = ".json"
-DEFAULT_LOG_FILE_PATH = root_path() / "logs"
+DEFAULT_LOG_FILE_PATH = Path(prefix_path()) / "logs"
 TEMPLATE_PATH = root_path() / "hummingbot" / "templates"
-CONF_DIR_PATH = root_path() / "conf"
+# Conf lives under the instance prefix (defaults to the repo root; HBOT_PREFIX
+# redirects a CLI/engine invocation to an isolated instance dir). Code paths
+# (scripts/, controllers/, templates) stay rooted in the repo.
+CONF_DIR_PATH = Path(prefix_path()) / "conf"
 CLIENT_CONFIG_PATH = CONF_DIR_PATH / "conf_client.yml"
 TRADE_FEES_CONFIG_PATH = CONF_DIR_PATH / "conf_fee_overrides.yml"
 STRATEGIES_CONF_DIR_PATH = CONF_DIR_PATH / "strategies"

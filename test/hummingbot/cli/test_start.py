@@ -262,15 +262,16 @@ class StartCommandTest(unittest.TestCase):
         with patch("hummingbot.cli.commands.start.launch", return_value=dict(self.RECORD)) as launch, \
                 redirect_stdout(buf):
             start_mod.start(file="conf_pmm.yml", v1=False, v2=True, controller=False, replace=True,
-                            foreground=False, password_stdin=False, auto_set_permissions=None,
-                            timeout=9.0, as_json=as_json)
+                            paper=False, foreground=False, password_stdin=False,
+                            auto_set_permissions=None, timeout=9.0, as_json=as_json)
         return launch, buf.getvalue()
 
     def test_json_output_emits_the_raw_record(self):
         launch, out = self._run(as_json=True)
         self.assertEqual(json.loads(out), self.RECORD)
         launch.assert_called_once_with(file="conf_pmm.yml", v1=False, v2=True, controller=False,
-                                       replace=True, foreground=False, password_stdin=False,
+                                       replace=True, paper=False, foreground=False,
+                                       password_stdin=False,
                                        auto_set_permissions=None, timeout=9.0)
 
     def test_default_output_is_markdown_kv(self):

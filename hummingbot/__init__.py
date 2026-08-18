@@ -39,8 +39,15 @@ def get_executor() -> ThreadPoolExecutor:
 def prefix_path() -> str:
     global _prefix_path
     if _prefix_path is None:
+        import os
         from os.path import join, realpath
-        _prefix_path = realpath(join(__file__, "../../"))
+
+        # HBOT_PREFIX points a CLI/engine invocation at an isolated instance
+        # dir (conf/, data/, logs/ live under it; code stays in the repo).
+        # This is how a harness runs a scratch smoke or a resident session
+        # engine beside the install's main bot.
+        override = os.environ.get("HBOT_PREFIX")
+        _prefix_path = realpath(override) if override else realpath(join(__file__, "../../"))
     return _prefix_path
 
 

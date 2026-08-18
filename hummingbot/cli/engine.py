@@ -13,6 +13,7 @@ The password is passed via the ``HBOT_PASSWORD`` env var (never argv).
 import argparse
 import asyncio
 import inspect
+import json
 import logging
 import os
 import signal
@@ -60,6 +61,31 @@ async def _format_status_text(hb: HummingbotApplication) -> Optional[str]:
         return None
 
 
+def _executor_reports(hb: HummingbotApplication) -> Dict[str, Any]:
+    """Live executors + positions from the V2 orchestrator, JSON-shaped.
+
+    Live executors are NOT in the sqlite DB (only stored/closed ones are), so
+    the snapshot is the only out-of-process view of them — `hbot executor
+    list/status` reads it. Empty for V1 strategies (no orchestrator).
+    """
+    orchestrator = getattr(hb.trading_core.strategy, "executor_orchestrator", None)
+    if orchestrator is None:
+        return {}
+    reports: Dict[str, Any] = {}
+    try:
+        reports["executors"] = {
+            controller_id: [info.model_dump(mode="json") for info in infos]
+            for controller_id, infos in orchestrator.get_executors_report().items()
+        }
+        reports["positions"] = {
+            controller_id: [pos.model_dump(mode="json") for pos in positions]
+            for controller_id, positions in orchestrator.get_positions_report().items()
+        }
+    except Exception:
+        logging.getLogger().error("Failed to serialize executor reports.", exc_info=True)
+    return reports
+
+
 async def _write_snapshot(hb: HummingbotApplication, name: str, *, running: bool) -> None:
     snapshot: Dict[str, Any] = {
         "name": name,
@@ -72,6 +98,7 @@ async def _write_snapshot(hb: HummingbotApplication, name: str, *, running: bool
     except Exception:
         snapshot["engine"] = None
     snapshot["format_status"] = await _format_status_text(hb)
+    snapshot.update(_executor_reports(hb))
     if running:
         snapshot["balances"] = await _collect_balances(hb)
     bot.write_status(snapshot)
@@ -165,6 +192,29 @@ def main() -> None:
     if not password:
         sys.stderr.write("HBOT_PASSWORD is not set; the engine cannot unlock the keystore.\n")
         sys.exit(4)
+
+    # Ephemeral credentials: HBOT_CREDENTIALS is a JSON object
+    # {connector_name: {field: value}} injected by the harness at spawn. It takes strict
+    # precedence over the keystore and — like the password — is scrubbed from the
+    # inheritable environment immediately; nothing is ever written to disk.
+    raw_credentials = os.environ.get("HBOT_CREDENTIALS")
+    os.environ.pop("HBOT_CREDENTIALS", None)
+    if raw_credentials:
+        from hummingbot.core.connector_manager import ConnectorManager
+        try:
+            ephemeral = json.loads(raw_credentials)
+            if not isinstance(ephemeral, dict):
+                raise ValueError("HBOT_CREDENTIALS must be a JSON object")
+        except (json.JSONDecodeError, ValueError) as e:
+            sys.stderr.write(f"HBOT_CREDENTIALS is not valid: {e}\n")
+            sys.exit(4)
+        ConnectorManager.ephemeral_api_keys = ephemeral
+
+    # Paper mode: every connector the engine creates wraps the paper-trade market
+    # under its own name (set by `hbot start --paper` in the spawn env).
+    if os.environ.get("HBOT_PAPER_MODE"):
+        from hummingbot.core.connector_manager import ConnectorManager
+        ConnectorManager.paper_mode = True
 
     try:
         ev_loop = asyncio.new_event_loop()
