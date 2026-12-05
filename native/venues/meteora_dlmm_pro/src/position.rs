@@ -414,11 +414,51 @@ fn tokens(read: &Accounts, pool: &Pool, actor: &Actor, wrap: Option<(u64, u64)>)
     }
 }
 
-fn with_slippage(amount: u64, slippage_bps: u64) -> Result<u64> {
-    let padded = u128::from(amount) * u128::from(10_000 + slippage_bps) / 10_000;
-    u64::try_from(padded).map_err(|_| {
-        Error::new("the amount with its slippage is more than a token amount can hold")
-    })
+/// The most a deposit of `funded` into `ranges` (`(lower, upper)`, in the
+/// same order) can take of each token while the pool's price stays within
+/// `slippage_bps` of where it is now. Each range's liquidity is fixed, so it
+/// takes more X the lower the price lands and more Y the higher: X is summed
+/// at the band's low end and Y at its high end. A range the price crosses
+/// before the deposit lands is covered too, which padding the sums is not.
+pub fn limits(
+    pool: &Pool,
+    ranges: &[(i32, i32)],
+    funded: &Funded,
+    slippage_bps: u64,
+) -> Result<(u64, u64)> {
+    let current = pool.state.pool.tick_current_id;
+    // Ticks are 0.01% apart; one more covers the price's place inside its tick.
+    let band = ((1.0 + slippage_bps as f64 / 10_000.0).ln() / 1.0001f64.ln()).ceil() as i32 + 1;
+    let at = |liquidity: u128, lower: i32, upper: i32, tick: i32| {
+        get_amounts_from_liquidity(
+            liquidity,
+            lower,
+            upper,
+            tick,
+            get_sqrt_price_from_tick_id(tick),
+            true,
+        )
+        .map_err(anchor("the deposit's amounts"))
+    };
+    let (mut max_x, mut max_y) = (0u64, 0u64);
+    for ((lower, upper), (liquidity, x, y)) in ranges.iter().zip(funded) {
+        let (low_x, _) = at(*liquidity, *lower, *upper, current - band)?;
+        let (_, high_y) = at(*liquidity, *lower, *upper, current + band)?;
+        let overflow = || Error::new("the deposit's limit is more than a token amount can hold");
+        max_x = max_x.checked_add(low_x.max(*x)).ok_or_else(overflow)?;
+        max_y = max_y.checked_add(high_y.max(*y)).ok_or_else(overflow)?;
+    }
+    Ok((max_x, max_y))
+}
+
+fn pairs(ticks: &[i32]) -> Vec<(i32, i32)> {
+    ticks
+        .chunks_exact(2)
+        .filter_map(|p| match p {
+            [lower, upper] => Some((*lower, *upper)),
+            _ => None,
+        })
+        .collect()
 }
 
 fn bitmap(indexes: &[usize]) -> Result<u64> {
@@ -475,12 +515,10 @@ fn add_ix(
     ticks: &[i32],
     indexes: &[usize],
     funded: &Funded,
-    slippage_bps: u64,
+    (max_x, max_y): (u64, u64),
     layout: Option<u16>,
 ) -> Result<Instruction> {
     let state = &pool.state.pool;
-    let max_x = with_slippage(funded.iter().map(|f| f.1).sum(), slippage_bps)?;
-    let max_y = with_slippage(funded.iter().map(|f| f.2).sum(), slippage_bps)?;
     // The program takes the liquidities in slot order.
     let mut pairs: Vec<(usize, u128)> = indexes
         .iter()
@@ -528,12 +566,9 @@ fn deposit_tokens(
     read: &Accounts,
     pool: &Pool,
     actor: &Actor,
-    funded: &Funded,
-    slippage_bps: u64,
+    limit: (u64, u64),
 ) -> Result<Tokens> {
-    let x = with_slippage(funded.iter().map(|f| f.1).sum(), slippage_bps)?;
-    let y = with_slippage(funded.iter().map(|f| f.2).sum(), slippage_bps)?;
-    Ok(tokens(read, pool, actor, Some((x, y))))
+    Ok(tokens(read, pool, actor, Some(limit)))
 }
 
 fn flat(ranges: &[RangeDeposit]) -> Vec<(i32, i32, u64, u64)> {
@@ -572,7 +607,8 @@ pub fn open(
     }
     let funded = fund(pool, &flat(ranges))?;
     let ticks = range_ticks(ranges);
-    let t = deposit_tokens(read, pool, actor, &funded, slippage_bps)?;
+    let limit = limits(pool, &pairs(&ticks), &funded, slippage_bps)?;
+    let t = deposit_tokens(read, pool, actor, limit)?;
     let mut ixs = init_missing_arrays(read, pool, &ticks, &actor.signer)?;
     ixs.extend(t.pre.iter().cloned());
     let mut metas = accounts::OpenPosition {
@@ -609,14 +645,7 @@ pub fn open(
     });
     let indexes: Vec<usize> = (0..ranges.len()).collect();
     ixs.push(add_ix(
-        pool,
-        actor,
-        &t,
-        &ticks,
-        &indexes,
-        &funded,
-        slippage_bps,
-        None,
+        pool, actor, &t, &ticks, &indexes, &funded, limit, None,
     )?);
     ixs.extend(t.post);
     Ok((ixs, funded))
@@ -654,7 +683,8 @@ pub fn deposit(
     let funded = fund(pool, &ranges)?;
     let ticks: Vec<i32> = ranges.iter().flat_map(|r| [r.0, r.1]).collect();
     let indexes: Vec<usize> = deposits.iter().map(|d| d.0).collect();
-    let t = deposit_tokens(read, pool, actor, &funded, slippage_bps)?;
+    let limit = limits(pool, &pairs(&ticks), &funded, slippage_bps)?;
+    let t = deposit_tokens(read, pool, actor, limit)?;
     let mut ixs = t.pre.clone();
     ixs.push(add_ix(
         pool,
@@ -663,7 +693,7 @@ pub fn deposit(
         &ticks,
         &indexes,
         &funded,
-        slippage_bps,
+        limit,
         Some(view.layout_version),
     )?);
     ixs.extend(t.post);
@@ -702,7 +732,8 @@ pub fn expand(
     }
     let funded = fund(pool, &flat(ranges))?;
     let ticks = range_ticks(ranges);
-    let t = deposit_tokens(read, pool, actor, &funded, slippage_bps)?;
+    let limit = limits(pool, &pairs(&ticks), &funded, slippage_bps)?;
+    let t = deposit_tokens(read, pool, actor, limit)?;
     let mut ixs = t.pre.clone();
     let mut metas = accounts::ExpandPosition {
         pool: pool.key,
@@ -735,14 +766,7 @@ pub fn expand(
     let indexes: Vec<usize> = (view.slot_count..view.slot_count + ranges.len()).collect();
     // The expand changes the layout version: the deposit skips the check.
     ixs.push(add_ix(
-        pool,
-        actor,
-        &t,
-        &ticks,
-        &indexes,
-        &funded,
-        slippage_bps,
-        None,
+        pool, actor, &t, &ticks, &indexes, &funded, limit, None,
     )?);
     ixs.extend(t.post);
     Ok((ixs, funded))

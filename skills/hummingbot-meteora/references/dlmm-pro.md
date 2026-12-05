@@ -68,6 +68,16 @@ They are right whoever signs.
 
 - A deposit into a range that holds the price needs both tokens; one entirely
   above the price takes base only, one below takes quote only.
+- `slippage_pct` on a deposit (open, add ranges, slot deposit) is how far the price
+  may move between the build and the landing. Each range's liquidity is fixed at
+  the build, so a lower price takes more base and a higher one more quote: the
+  limits are what the ranges take at the edges of that band, including a range the
+  price crosses meanwhile. A deposit can take more of one token than its range was
+  given, by up to what that move costs.
+- A plan made from an earlier read of the price fails if the price has since
+  crossed into a range given only one token ("fund no liquidity"). Keep the price
+  well inside the range that holds it, as `meteora_pro_reshaper` does (mid-slice),
+  and plan from a fresh read.
 - `clmm_pro_remove_ranges` cannot remove every slot: close the position instead.
   It also cannot remove locked or vesting liquidity.
 - Slot indexes change when slots are removed: read the position again.

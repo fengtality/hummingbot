@@ -474,6 +474,32 @@ fn meteora_dlmm_pro_liquidity(
     })
 }
 
+/// The most raw X and Y a deposit of `funded` (each range's `(liquidity, X,
+/// Y)`) into `ranges` `(lower tick, upper tick)` takes while the price stays
+/// within `slippage_bps`: what the deposit instruction allows.
+#[pyfunction]
+fn meteora_dlmm_pro_limits(
+    pool: &str,
+    read: Vec<AccountTuple>,
+    ranges: Vec<(i32, i32)>,
+    funded: Vec<(String, u64, u64)>,
+    slippage_bps: u64,
+) -> PyResult<(u64, u64)> {
+    run("limits", || {
+        let read = accounts(read)?;
+        let pool = Pool::read(&read, &key(pool, "pool")?)?;
+        let funded = funded
+            .into_iter()
+            .map(|(l, x, y)| {
+                l.parse::<u128>()
+                    .map(|l| (l, x, y))
+                    .map_err(|_| Error::new(format!("liquidity {l} is not a number")))
+            })
+            .collect::<Result<Vec<_>>>()?;
+        position::limits(&pool, &ranges, &funded, slippage_bps)
+    })
+}
+
 /// Open a position of `ranges` `(lower tick, upper tick, raw cap X, raw cap
 /// Y)` and deposit into each: one transaction, which the new `nft_mint`
 /// signs. Answers the instructions and each range's `(liquidity, X, Y)`.
@@ -700,6 +726,7 @@ pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(meteora_dlmm_pro_tick_arrays, m)?)?;
     m.add_function(wrap_pyfunction!(meteora_dlmm_pro_position, m)?)?;
     m.add_function(wrap_pyfunction!(meteora_dlmm_pro_liquidity, m)?)?;
+    m.add_function(wrap_pyfunction!(meteora_dlmm_pro_limits, m)?)?;
     m.add_function(wrap_pyfunction!(meteora_dlmm_pro_open, m)?)?;
     m.add_function(wrap_pyfunction!(meteora_dlmm_pro_position_action, m)?)?;
     m.add_function(wrap_pyfunction!(meteora_dlmm_pro_deposit, m)?)?;

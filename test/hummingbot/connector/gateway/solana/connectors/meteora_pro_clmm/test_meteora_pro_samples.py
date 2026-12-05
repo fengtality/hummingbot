@@ -90,6 +90,15 @@ class ReshaperPlanTest(TestCase):
             self.assertEqual(left["upperTick"], right["lowerTick"])
         self.assertTrue(all(r["lowerTick"] % 4 == 0 for r in ranges))
 
+    def test_the_price_sits_mid_slice(self):
+        for count in (5, 6):
+            for tick in (-27886, -27999, -28000, -28003):
+                ranges = reshaper.plan(tick, 4, count, 40, "curve", Decimal("0.06"), Decimal(6))
+                held = [i for i, r in enumerate(ranges) if r["lowerTick"] <= tick < r["upperTick"]]
+                self.assertEqual(held, [count // 2])
+                r = ranges[count // 2]
+                self.assertGreaterEqual(min(tick - r["lowerTick"], r["upperTick"] - tick), 40 // 2 - 4)
+
     def test_base_funds_slices_above_and_quote_below_the_price(self):
         ranges = reshaper.plan(-27886, 4, 6, 40, "spot", Decimal("0.06"), Decimal(6))
         for r in ranges:

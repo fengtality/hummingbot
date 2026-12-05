@@ -171,10 +171,14 @@ def _caps(intent: Liquidity, dx: int, dy: int) -> tuple[int, int]:
     )
 
 
-def _deposits(x: str, y: str, need_x: int, need_y: int, slippage_bps: int) -> dict[str, int]:
-    """The most a deposit takes of each mint: what it needs plus its slippage."""
-    padded = {x: need_x * (10_000 + slippage_bps) // 10_000, y: need_y * (10_000 + slippage_bps) // 10_000}
-    return {mint: amount for mint, amount in padded.items() if amount > 0}
+def _deposits(pool: str, snapshot: "Snapshot", x: str, y: str, ranges: list, funded: list,
+              slippage_bps: int) -> dict[str, int]:
+    """The most a deposit takes of each mint while the price stays within its
+    slippage: what the deposit instruction allows (``meteora_dlmm_pro_limits``)."""
+    max_x, max_y = native.meteora_dlmm_pro_limits(
+        pool, snapshot.tuples(), [(r[0], r[1]) for r in ranges], funded, slippage_bps
+    )
+    return {mint: amount for mint, amount in {x: max_x, y: max_y}.items() if amount > 0}
 
 
 def open_ticks(intent: Liquidity, info: dict, dx: int, dy: int) -> tuple[int, int]:
@@ -398,7 +402,7 @@ class MeteoraDlmmPro:
                 "lower": min(r[0] for r in ranges), "upper": max(r[1] for r in ranges),
                 "slippage_bps": bps, "funded": funded, "amount_x": need_x, "amount_y": need_y,
             },
-            deposits=_deposits(x, y, need_x, need_y, bps),
+            deposits=_deposits(pool, snapshot, x, y, ranges, funded, bps),
         )
 
     async def _quote_position(self, intent, ctx: Context) -> Quote:
@@ -446,7 +450,7 @@ class MeteoraDlmmPro:
             bps = in_bps(intent.slippagePct)
             need_x, need_y = sum(f[1] for f in funded), sum(f[2] for f in funded)
             details |= {"slippage_bps": bps, "funded": funded, "amount_x": need_x, "amount_y": need_y}
-            deposits = _deposits(x, y, need_x, need_y, bps)
+            deposits = _deposits(pool, snapshot, x, y, ranges, funded, bps)
         elif action in ("remove", "withdraw"):
             pct = intent.percentageToRemove if action == "remove" else intent.percentage
             details |= {"kind": "remove", "bps": int(pct * 100)}
@@ -559,9 +563,9 @@ class MeteoraDlmmPro:
 
 
 def _declare() -> None:
-    if not hasattr(native, "meteora_dlmm_pro_declaration"):
+    if not hasattr(native, "meteora_dlmm_pro_limits"):
         raise ImportError(
-            "the installed condor_tx_py predates the DLMM Pro connector: rebuild it with `make install` "
+            "the installed condor_tx_py predates this DLMM Pro connector: rebuild it with `make install` "
             "(or `uv sync --reinstall-package condor-tx-py`)"
         )
     program, named = native.meteora_dlmm_pro_declaration()

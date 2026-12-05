@@ -8,10 +8,13 @@ every bin, which for a wide shape is dozens of transactions. A Pro position
 holds up to 45 ranges, so a shape is a handful of ranges and a reshape edits
 ranges, whatever the width:
 
-- **Shape.** ``slices`` adjacent ranges of ``slice_width_pct`` each, centred
-  on the price. ``shape`` weights them: ``spot`` evenly, ``curve`` more near
-  the price, ``bid_ask`` more toward the edges. Slices above the price take
-  base, slices below take quote, the slice holding the price takes both.
+- **Shape.** ``slices`` adjacent ranges of ``slice_width_pct`` each, with
+  the price in the middle of slice ``slices // 2`` (an even count puts one
+  more slice below the price than above). ``shape`` weights them: ``spot``
+  evenly, ``curve`` more near the price, ``bid_ask`` more toward the edges.
+  Slices above the price take base, slices below take quote, the slice
+  holding the price takes both. With the price mid-slice, it can move half a
+  slice before the deposit lands without crossing into a one-token slice.
 - **Reshape.** When the price is ``reshape_slices`` slices from the shape's
   centre (or has left it), everything is withdrawn, a new shape centred on
   the price is added to the same position, and the old ranges are deleted
@@ -55,11 +58,13 @@ class MeteoraProReshaperConfig(pro.MeteoraProConfigBase):
 
 
 def weights(count: int, shape: str) -> List[Decimal]:
-    """Each slice's weight, slice 0 lowest: by distance from the middle."""
-    middle = (count - 1) / 2
+    """Each slice's weight, slice 0 lowest: by distance from the slice
+    holding the price (``count // 2``)."""
+    middle = count // 2
+    farthest = max(middle, count - 1 - middle, 1)
     out = []
     for i in range(count):
-        distance = Decimal(str(abs(i - middle) / max(middle, 1)))
+        distance = Decimal(abs(i - middle)) / farthest
         out.append(
             Decimal(1) if shape == "spot" else
             Decimal(2) - distance if shape == "curve" else
@@ -72,7 +77,8 @@ def plan(tick: int, spacing: int, count: int, width: int, shape: str, base: Deci
     """The shape's ranges around ``tick``, with ``base`` shared over the
     slices at or above the price and ``quote`` over those at or below it."""
     width = max(spacing, align(width, spacing, up=True))
-    first = align(tick - width * count // 2, spacing, up=False)
+    # The price sits mid-slice in slice count // 2, not on a slice edge.
+    first = align(tick - width // 2, spacing, up=False) - (count // 2) * width
     slices = [(first + i * width, first + (i + 1) * width) for i in range(count)]
     w = weights(count, shape)
     above = [i for i, (_, hi) in enumerate(slices) if hi > tick]

@@ -59,7 +59,8 @@ repeats. A DLMM close carries no slippage value and is not affected.
 | Message contains | Cause | Fix |
 |---|---|---|
 | `the installed condor_tx_py predates the DLMM Pro connector` | The Python was updated but the Rust module was not rebuilt | `make install` (or `uv sync --reinstall-package condor-tx-py`) |
-| `the amounts fund no liquidity in this range at the pool's price` | One token offered to a range that holds the price, or the wrong token beside it | A range around the price needs both tokens; above it base only, below it quote only. The Pro samples place one-sided ranges themselves |
+| `the amounts fund no liquidity in this range at the pool's price` | One token offered to a range that holds the price, or the wrong token beside it; also a plan made before the price crossed a range edge | A range around the price needs both tokens; above it base only, below it quote only. The Pro samples place one-sided ranges themselves and keep the price mid-range; the next pass replans |
+| `ExceededSlippage (6019)` on a DLMM Pro deposit | The price moved more than `slippage_pct` between the build and the landing | Raise `slippage_pct` (it is a price band, not a pad on the amounts) |
 | `InvalidParameters` (6037) on a limit order | Ticks out of order or repeated | The connector sorts them; on a raw call send each tick once, ascending |
 | A limit order refused for its side | The price moved past a level between the read and the send | Asks rest above the pool's tick, bids at or below it; the samples drop such levels and quote again next pass |
 | `... neither holds <mint> nor is its approved delegate` | Wrong wallet, or the delegate was revoked | `scripts/positions.py <OWNER>` shows `delegatePermission` |

@@ -29,8 +29,13 @@ price, without the dozens of transactions a wide DLMM reshape takes.
 | `slice_width_pct` | 0.4 | Width of each range |
 | `shape` | curve | `spot`, `curve` or `bid_ask` |
 | `reshape_slices` | 2 | How far the price may drift before a reshape |
+| `slippage_pct` | 1 | How far the price may move between building a deposit and its landing. In a fast market raise it, not the slice count |
 | `position_address` | | Take over this position |
 | `stop` | false | Close the position and stop |
+
+The price sits in the middle of slice `slices // 2`, so it can move half a slice
+before a deposit lands without crossing into a range given only one token. An even
+`slices` puts one more slice below the price than above.
 
 ## Tested
 
@@ -39,3 +44,11 @@ price, without the dozens of transactions a wide DLMM reshape takes.
 down; the reshape ran in three transactions on the same position (withdraw, add six,
 remove six with fees); `stop: true` closed it. Unit tests cover the shape's weights and
 the split around the price. No mainnet transaction.
+
+The first mainnet try (SOL-USDC, a falling market) failed both opens in simulation,
+before the fix above: the shape put the price one tick from a slice edge, so a small
+move turned a quote-only slice into one holding the price, and the deposit's limits
+padded the totals by 1% instead of allowing a 1% price move. Both failures were
+reproduced on the fork and pass after the fix: a 0.07% fall between the plan and the
+open, and a 0.3% fall between the build and the send that crossed a slice edge. A
+live open, a reshape and a stop then ran on the fork while the price moved.
